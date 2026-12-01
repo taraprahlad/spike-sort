@@ -189,4 +189,4 @@ with st.expander("EM check: log-likelihood never decreases"):
         st.write(f"Chosen K = {K} by lowest BIC ({fit['bic']:.0f}).")
 
 st.caption("Same seed + same sliders → identical recording and sort. "
-           "Not yet included: parameter sweeps.")
+           "Not yet included: varied waveform shapes (all neurons share one HH spike, differing only in amplitude).")
