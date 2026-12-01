@@ -157,3 +157,19 @@ def assignment_accuracy(labels, true_ids):
         ids = true_ids[labels == c]
         correct += np.max(np.bincount(ids))
     return correct / len(labels)
+
+
+def refractory_violations(samples, fs, refractory_ms=2.0):
+    """fraction of inter-spike intervals shorter than refractory_ms in one cluster.
+
+    samples: spike sample indices of ONE cluster (any order).
+    sort them, take consecutive differences (ISIs, in samples), convert refractory_ms
+    to samples, and return the fraction of ISIs below it. fewer than 2 spikes -> 0.0.
+    a clean single unit should be ~0; a cluster merging two neurons is clearly above 0.
+    """
+    s = np.sort(np.asarray(samples))
+    if len(s) < 2:
+        return 0.0
+    isi = np.diff(s)
+    limit = refractory_ms * 1e-3 * fs
+    return float(np.mean(isi < limit))
