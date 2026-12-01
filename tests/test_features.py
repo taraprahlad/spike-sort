@@ -129,3 +129,26 @@ def test_two_different_neurons_sort_well():
     labels = best["labels"][match[hit]]
     true_ids = key["neuron_ids"][hit]
     assert fe.assignment_accuracy(labels, true_ids) > 0.9
+
+
+# ---------- refractory violations ----------
+
+def test_refractory_hand_example():
+    # 24 samples = 1 ms at 24 kHz. ISIs: 24 (1 ms, violation), 100, 48 (exactly 2 ms, not a violation)
+    s = np.array([0, 24, 124, 172])
+    assert fe.refractory_violations(s, FS) == pytest.approx(1 / 3)
+
+
+def test_refractory_unsorted_input_and_tiny_clusters():
+    assert fe.refractory_violations(np.array([172, 0, 124, 24]), FS) == pytest.approx(1 / 3)
+    assert fe.refractory_violations(np.array([5]), FS) == 0.0
+    assert fe.refractory_violations(np.array([], dtype=int), FS) == 0.0
+
+
+def test_refractory_clean_unit_zero_merged_unit_not():
+    rng = np.random.default_rng(7)
+    a = np.round(rec.spike_train(15.0, 200.0, rng) * FS).astype(int)
+    b = np.round(rec.spike_train(15.0, 200.0, rng) * FS).astype(int)
+    assert fe.refractory_violations(a, FS) == 0.0
+    merged = fe.refractory_violations(np.concatenate([a, b]), FS)
+    assert 0.01 < merged < 0.05        # lesson estimate: ~15 Hz * 2 ms = 3%
