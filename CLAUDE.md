@@ -76,7 +76,7 @@ Full week-by-week plan with action items: see `ROADMAP.md`.
 | 8 | Nov 28–Dec 1 | README, ≤5-min video, demo prep | Final app/code/video + demo day — Dec 1 |
 | — | Dec 3 | — | Closed, on-paper project assessment |
 
-**Current status:** Re-planned Nov 10, see ROADMAP.md; behind schedule. HH integrator, Q10 temperature correction (18 °C → 0.98 ms spike) and extracellular waveform (1/r², `spikesort/extracellular.py`) done as of Nov 30, 37 tests passing. Next: Poisson spike trains and full recording (ROADMAP Nov 11 row).
+**Current status:** Re-planned Nov 10, see ROADMAP.md; behind schedule. HH integrator, Q10 temperature correction (18 °C → 0.98 ms spike) and extracellular waveform (1/r², `spikesort/extracellular.py`) done as of Nov 30. Full recording done Dec 1 (`spikesort/recording.py`): Poisson spike trains with 2 ms dead time and rate correction, waveforms placed at trough samples (24 kHz, A_REF = 100 µV at 50 µm), background from distant neurons rescaled to noise_level × A_REF, answer key of trough samples + neuron ids; 63 tests passing. Next: bandpass filter and negative-only 4σ detection (ROADMAP Nov 12 row).
 
 ## How to work with me
 
