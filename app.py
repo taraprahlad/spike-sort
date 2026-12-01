@@ -3,6 +3,9 @@
 run locally:  .venv/bin/streamlit run app.py
 """
 
+import json
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
@@ -144,6 +147,36 @@ for k in range(K):
                  "unit?": "yes" if fit["weights"][k] >= UNIT_MIN else "multi-unit/noise",
                  "ISI < 2 ms": f"{fe.refractory_violations(s_k, FS):.1%}"})
 st.table(rows)
+
+# ---------- sweep ----------
+st.subheader("The answer: units found vs. neurons present (offline sweep)")
+sweep_file = Path(__file__).parent / "sweep_results.json"
+if sweep_file.exists():
+    sweep = json.loads(sweep_file.read_text())
+    cfg, res = sweep["settings"], sweep["results"]
+    ns = sorted({r["n"] for r in res})
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+    for method, color in [("wavelets", COLORS[0]), ("pca", COLORS[1])]:
+        for ax, field in zip(axes, ["units", "accuracy", "detection_rate"]):
+            vals = [[r[field] for r in res if r["method"] == method and r["n"] == n] for n in ns]
+            mean = np.array([np.mean(v) for v in vals])
+            sd = np.array([np.std(v) for v in vals])
+            ax.errorbar(ns, mean, yerr=sd, marker="o", capsize=3, color=color, label=method)
+    axes[0].plot(ns, ns, "k--", lw=0.8, label="perfect")
+    axes[0].set_ylabel("units found")
+    axes[1].set_ylabel("assignment accuracy")
+    axes[2].set_ylabel("detection rate")
+    for ax in axes:
+        ax.set_xlabel("neurons present")
+        ax.legend(fontsize=8)
+    st.pyplot(fig)
+    st.caption(f"Neurons at {cfg['nearest_um']} µm + {cfg['spacing_um']} µm steps, "
+               f"{cfg['rate_hz']} Hz, noise {cfg['noise']}, {cfg['duration_s']:.0f} s, "
+               f"mean ± sd over {cfg['seeds']} seeds. Units found level off near 3: under 1/r² "
+               "neurons beyond ~100 µm fall below the 4σ threshold (detection rate drops), "
+               "and nearby similar neurons merge.")
+else:
+    st.info("Run `python sweep.py` to generate sweep_results.json.")
 
 # ---------- EM check ----------
 with st.expander("EM check: log-likelihood never decreases"):
