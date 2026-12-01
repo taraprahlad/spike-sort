@@ -64,7 +64,16 @@ def ionic_currents(y):
     return (i_na, i_k, i_l)
 
 
-def hh_rhs(t, y, i_ext):
+def q10_factor(temperature):
+    """how much faster every alpha and beta runs at `temperature` (degrees C)
+    than at HH's 6.3 C, with Q10 = 3.
+    """
+    
+    factor = 3**((temperature - 6.3)/10)
+    return factor
+
+
+def hh_rhs(t, y, i_ext, phi=1.0):
     """dy/dt for the HH equations; i_ext is a function of time giving injected current.
 
     Returns np.array([dV/dt, dm/dt, dh/dt, dn/dt]).
@@ -77,7 +86,7 @@ def hh_rhs(t, y, i_ext):
     dmdt = (alpha_m * (1 - m) ) - (beta_m * m)
     dhdt = (alpha_h * (1 - h)) - (beta_h * h)
     dndt = (alpha_n * (1 - n)) - (beta_n * n)
-    return np.array([dvdt, dmdt, dhdt, dndt])
+    return np.array([dvdt, phi*dmdt, phi*dhdt, phi*dndt])
 
 
 def euler_step(f, t, y, dt):
@@ -107,7 +116,7 @@ def pulse(start, duration, amplitude):
     return i_ext
 
 
-def simulate(t_max, dt, i_ext=no_current, y0=None, method="rk4"):
+def simulate(t_max, dt, i_ext=no_current, y0=None, method="rk4", temperature=6.3):
     """Integrate the HH equations from t = 0 to t_max.
 
     Returns (t, y): t has shape (n_steps + 1,), y has shape (n_steps + 1, 4)
@@ -120,7 +129,7 @@ def simulate(t_max, dt, i_ext=no_current, y0=None, method="rk4"):
     y[0] = steady_state(V_REST) if y0 is None else y0
 
     def f(t_now, y_now):
-        return hh_rhs(t_now, y_now, i_ext)
+        return hh_rhs(t_now, y_now, i_ext, q10_factor(temperature))
 
     for i in range(n_steps):
         y[i + 1] = step(f, t[i], y[i], dt)
