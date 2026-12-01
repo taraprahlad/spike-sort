@@ -38,3 +38,6 @@ This project starts from Quian Quiroga, Nadasdy & Ben-Shaul (2004) but departs f
   - Neurons that share one waveform scaled by distance and differ only in amplitude. To vary shape, waveforms come from a small precomputed library built from several Hodgkin–Huxley parameter sets, with distance-dependent smoothing (far neurons lose their sharpest features).
   - Results describe sorting performance on these simulated waveforms and real spike shapes may be more or less separable.
   - I picked 1/r^2 because the background noise is well defined and it fits the medium range where most of my neurons sit. the cost however, is that 1/r² is wrong close to the cell, because for neurons within about 50 µm it makes amplitude fall too fast, so the nearest unit looks bigger compared with its neighbours than it would be. The rule also ignores the dipole's angle of cos θ.
+  - The µV scale is chosen, not derived -> A_REF = 100 µV at 50 µm since only noise-to-spike ratios matter for sorting.
+  - I rescaled the background to a target std: noise_level × A_REF, matching Quiroga's 0.05–0.2 noise levels. Its density (1e-5 neurons per µm³,roughly 10× sparser than cortex, chosen for speed) only changes the noise's texture, not its level.
+  - For the sampling and duration, I used 24 kHz like the paper. Duration is a parameter: 10 s for the app, 60 s for sweeps.
