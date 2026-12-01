@@ -13,6 +13,7 @@ pieces:
 """
 
 import numpy as np
+from scipy.signal import fftconvolve
 
 from spikesort import extracellular as ex
 
@@ -21,9 +22,9 @@ REFRACTORY = 0.002     # s, dead time after each spike
 A_REF = 100.0          # uV, trough depth of a neuron at ex.R_REF
 TEMPLATE_MS = 4.0      # ms of the HH waveform kept (>99.9% of its energy)
 
-R_MIN_BG = 100.0       # um, background neurons start here (closer ones are sortable units)
-R_MAX_BG = 400.0       # um
-DENSITY_BG = 1e-5      # neurons per um^3 (real cortex ~1e-4; fewer is faster, and we rescale anyway)
+R_MIN_BG = 150.0       # um, background neurons start here (closer ones are sortable units)
+R_MAX_BG = 1000.0      # um
+DENSITY_BG = 1e-4      # neurons per um^3 (real cortex ~1e-4)
 RATE_BG = 5.0          # Hz, firing rate of each background neuron
 
 
@@ -112,22 +113,25 @@ def background_radii(n, r_min, r_max, rng):
 
 def background(duration, rng, density=DENSITY_BG, r_min=R_MIN_BG, r_max=R_MAX_BG,
                rate=RATE_BG, fs=FS):
-    """summed spikes (uV) of every neuron in the shell, at constant density, no rescaling."""
+    """summed spikes (uV) of every neuron in the shell, at constant density, no rescaling.
+
+    pooled Poisson: N neurons each firing Poisson at `rate` together fire Poisson at N * rate,
+    so we draw all background spikes at once, give each a distance from background_radii,
+    and ignore per-neuron refractoriness (it doesn't change the noise level).
+    all background spikes share one template, so the trace is an impulse train
+    (amplitude at each trough sample) convolved with the template: fast even for 10^7 spikes.
+    """
     template, trough_index = make_template(fs)
     n_samples = int(round(duration * fs))
     volume = 4.0 / 3.0 * np.pi * (r_max**3 - r_min**3)
-    n_neurons = rng.poisson(density * volume)
-    radii = background_radii(n_neurons, r_min, r_max, rng)
+    n_spikes = rng.poisson(density * volume * rate * duration)
+    troughs = rng.integers(0, n_samples, n_spikes)
+    radii = background_radii(n_spikes, r_min, r_max, rng)
 
-    samples, amps = [], []
-    for r in radii:
-        times = spike_train(rate, duration, rng)
-        samples.append(np.round(times * fs).astype(int))
-        amps.append(np.full(len(times), A_REF * ex.distance_scale(r)))
-    if n_neurons == 0:
-        return np.zeros(n_samples)
-    return place_waveforms(n_samples, template, trough_index,
-                           np.concatenate(samples), np.concatenate(amps))
+    impulses = np.zeros(n_samples)
+    np.add.at(impulses, troughs, A_REF * ex.distance_scale(radii))
+    full = fftconvolve(impulses, template)          # waveform starts at each impulse
+    return full[trough_index:trough_index + n_samples]   # shift so troughs land on impulses
 
 
 # ---------- full recording ----------
