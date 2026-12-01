@@ -131,6 +131,20 @@ with right:
     ax.legend(fontsize=8)
     st.pyplot(fig)
 
+# ---------- per-cluster quality ----------
+st.subheader("Cluster quality: refractory violations (ISIs < 2 ms)")
+st.caption("A real neuron cannot fire twice within 2 ms, so a clean unit sits near 0%. "
+           "A cluster that merges neurons shows violations. (Detection dead time is 1 ms, "
+           "so only 1–2 ms intervals can appear.)")
+rows = []
+for k in range(K):
+    s_k = d[labels == k]
+    rows.append({"cluster": k, "spikes": len(s_k),
+                 "share of spikes": f"{fit['weights'][k]:.0%}",
+                 "unit?": "yes" if fit["weights"][k] >= UNIT_MIN else "multi-unit/noise",
+                 "ISI < 2 ms": f"{fe.refractory_violations(s_k, FS):.1%}"})
+st.table(rows)
+
 # ---------- EM check ----------
 with st.expander("EM check: log-likelihood never decreases"):
     fig, ax = plt.subplots(figsize=(6, 2.5))
