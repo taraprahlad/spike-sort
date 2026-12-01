@@ -10,6 +10,7 @@ import streamlit as st
 from spikesort import features as fe
 from spikesort import recording as rec
 from spikesort import sorter as so
+from spikesort import wavelets as wv
 
 FS = rec.FS
 COLORS = plt.cm.tab10.colors
@@ -18,7 +19,7 @@ st.set_page_config(page_title="How many neurons can one electrode see?", layout=
 st.title("How many neurons can one electrode tell apart?")
 st.caption("Simulated single-electrode recording (Hodgkin–Huxley spikes, 1/r² distance law, "
            "background from distant neurons) with exact ground truth, sorted by a from-scratch "
-           "pipeline: bandpass → negative 4σ detection → PCA → Gaussian mixture (EM) with BIC.")
+           "pipeline: bandpass → negative 4σ detection → Haar wavelets (KS-selected) or PCA → Gaussian mixture (EM) with BIC.")
 
 # ---------- controls ----------
 with st.sidebar:
@@ -32,6 +33,9 @@ with st.sidebar:
     duration = st.slider("Duration (s)", 5, 30, 10)
     seed = st.number_input("Random seed", 0, 10_000, 1)
     st.header("Sorter")
+    feature_choice = st.radio("Features", ["Wavelets (Haar + KS)", "PCA"],
+                              help="Wavelets: 4-level Haar transform, keep the 3 least-normal "
+                                   "coefficients (KS test). PCA: first 2 principal components.")
     k_choice = st.selectbox("Number of clusters", ["auto (BIC)"] + [str(k) for k in range(1, 9)])
     threshold = st.slider("Detection threshold (σ)", 3.0, 6.0, 4.0, step=0.5)
 
@@ -39,14 +43,17 @@ distances = [nearest + i * spacing for i in range(n_neurons)]
 
 
 @st.cache_data(show_spinner="Simulating and sorting…")
-def run(distances, rate, noise, duration, seed, k_choice, threshold):
+def run(distances, rate, noise, duration, seed, k_choice, threshold, feature_choice):
     trace, key = rec.simulate_recording(list(distances), [rate] * len(distances),
                                         duration, noise, seed=int(seed))
     x = so.bandpass(trace, FS)
     d = so.detect(x, FS, threshold=threshold)
     spikes, kept = fe.cut_spikes(x, d)
     d = d[kept]
-    feats = fe.pca(spikes, 2)
+    if feature_choice.startswith("Wavelets"):
+        feats, _ = wv.wavelet_features(spikes, n_coeffs=3)
+    else:
+        feats = fe.pca(spikes, 2)
     rng = np.random.default_rng(int(seed))
     if k_choice.startswith("auto"):
         fit = fe.best_gmm(feats, rng, k_max=8)
@@ -60,7 +67,7 @@ def run(distances, rate, noise, duration, seed, k_choice, threshold):
 
 
 trace, x, key, d, spikes, feats, fit, scores, acc = run(
-    tuple(distances), rate, noise, duration, seed, k_choice, threshold)
+    tuple(distances), rate, noise, duration, seed, k_choice, threshold, feature_choice)
 labels = fit["labels"]
 K = len(fit["weights"])
 UNIT_MIN = 0.08   # clusters with fewer than 8% of spikes = overlaps / background hits (multi-unit)
@@ -99,13 +106,13 @@ st.pyplot(fig)
 # ---------- features and waveforms ----------
 left, right = st.columns(2)
 with left:
-    st.subheader("Feature space (PCA)")
+    st.subheader("Feature space (" + ("wavelets" if feature_choice.startswith("Wav") else "PCA") + ")")
     fig, ax = plt.subplots(figsize=(6, 5))
     for k in range(K):
         m = labels == k
         ax.scatter(feats[m, 0], feats[m, 1], s=6, color=COLORS[k % 10], label=f"cluster {k}")
-    ax.set_xlabel("PC1")
-    ax.set_ylabel("PC2")
+    ax.set_xlabel("feature 1")
+    ax.set_ylabel("feature 2")
     ax.legend(markerscale=2, fontsize=8)
     st.pyplot(fig)
 with right:
@@ -135,4 +142,4 @@ with st.expander("EM check: log-likelihood never decreases"):
         st.write(f"Chosen K = {K} by lowest BIC ({fit['bic']:.0f}).")
 
 st.caption("Same seed + same sliders → identical recording and sort. "
-           "Not yet included: Haar-wavelet features (Quiroga 2004), parameter sweeps.")
+           "Not yet included: parameter sweeps.")
