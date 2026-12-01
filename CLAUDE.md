@@ -76,7 +76,7 @@ Full week-by-week plan with action items: see `ROADMAP.md`.
 | 8 | Nov 28–Dec 1 | README, ≤5-min video, demo prep | Final app/code/video + demo day — Dec 1 |
 | — | Dec 3 | — | Closed, on-paper project assessment |
 
-**Current status:** Re-planned Nov 10, see ROADMAP.md; HH integrator in progress.
+**Current status:** Re-planned Nov 10, see ROADMAP.md; behind schedule. HH integrator, Q10 temperature correction (18 °C → 0.98 ms spike) and extracellular waveform (1/r², `spikesort/extracellular.py`) done as of Nov 30, 37 tests passing. Next: Poisson spike trains and full recording (ROADMAP Nov 11 row).
 
 ## How to work with me
 
